@@ -575,6 +575,8 @@
       "active_download": "活跃下载",
       "no_active_downloads": "无活跃下载",
       "active_downloads": "活跃下载",
+      "transfer_summary": "下载中 {{active}} · 待下载 {{queued}}",
+      "total_transfer_rate": "合计 {{speed}}",
       "new_app_version_requires_re_download": "更新版本需要重新下载",
       "new_app_version_requires_re_download_description": "更新版本需要重新下载内容。请删除所有已下载项后重试。",
       "back": "返回",

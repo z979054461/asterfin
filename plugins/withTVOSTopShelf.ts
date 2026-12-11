@@ -155,7 +155,26 @@ const withTVOSTopShelf: ConfigPlugin = (config) => {
   return withXcodeProject(config, (config) => {
     const project = config.modResults;
 
-    if (project.pbxTargetByName(EXTENSION_TARGET_NAME)) {
+    const buildNumber = config.ios?.buildNumber || "1";
+    const marketingVersion = config.version || "1.0";
+    // node-xcode keeps the quoted comment its writer emitted after reparsing.
+    const existingTarget =
+      project.pbxTargetByName(EXTENSION_TARGET_NAME) ??
+      project.pbxTargetByName(`"${EXTENSION_TARGET_NAME}"`);
+    if (existingTarget) {
+      // A non-clean prebuild must keep the extension's version in step with
+      // the host without recreating the target or its sources, signing or SDK settings.
+      const existingConfigurations = getBuildConfigurations(
+        project,
+        existingTarget.buildConfigurationList,
+      );
+      for (const buildConfig of existingConfigurations) {
+        buildConfig.buildSettings = {
+          ...buildConfig.buildSettings,
+          CURRENT_PROJECT_VERSION: buildNumber,
+          MARKETING_VERSION: marketingVersion,
+        };
+      }
       return config;
     }
 
@@ -189,11 +208,11 @@ const withTVOSTopShelf: ConfigPlugin = (config) => {
         ...buildConfig.buildSettings,
         CODE_SIGN_ENTITLEMENTS: `${TARGET_SOURCE_DIR}/${EXTENSION_TARGET_NAME}.entitlements`,
         APPLICATION_EXTENSION_API_ONLY: "YES",
-        CURRENT_PROJECT_VERSION: config.ios?.buildNumber || "1",
+        CURRENT_PROJECT_VERSION: buildNumber,
         INFOPLIST_FILE: `${TARGET_SOURCE_DIR}/Info.plist`,
         IPHONEOS_DEPLOYMENT_TARGET:
           buildConfig.buildSettings.IPHONEOS_DEPLOYMENT_TARGET || "15.6",
-        MARKETING_VERSION: config.version || "1.0",
+        MARKETING_VERSION: marketingVersion,
         PRODUCT_BUNDLE_IDENTIFIER: extensionBundleIdentifier,
         PRODUCT_NAME: `"${EXTENSION_TARGET_NAME}"`,
         SDKROOT: "appletvos",

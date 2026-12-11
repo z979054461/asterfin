@@ -575,6 +575,8 @@
       "active_download": "Active download",
       "no_active_downloads": "No active downloads",
       "active_downloads": "Active downloads",
+      "transfer_summary": "Downloading: {{active}} · Queued: {{queued}}",
+      "total_transfer_rate": "Total: {{speed}}",
       "new_app_version_requires_re_download": "New app version requires re-download",
       "new_app_version_requires_re_download_description": "The new update requires content to be downloaded again. Please remove all downloaded content and try again.",
       "back": "Back",

@@ -23,7 +23,6 @@ final class DanmakuOverlay: UIView, ObservableObject {
     var nativeControls = true { didSet { updateControls() } }
     var clock: (() -> Double?)?
     var suppressed: (() -> Bool)?
-    var controlsVisible = true { didSet { updateControls() } }
     private var suspendedForReuse = false
     private var resumeConfig: DanmakuConfig?
     @Published private(set) var config: DanmakuConfig?
@@ -46,8 +45,6 @@ final class DanmakuOverlay: UIView, ObservableObject {
     } }
     private var settingsOpen = false
     #if os(iOS)
-    private let toggle = UIButton(type: .system)
-    private let settings = UIButton(type: .system)
     private let settingsPanel = UIScrollView()
     private let settingsRows = UIStackView()
     private var settingsViewport = CGSize.zero
@@ -60,31 +57,24 @@ final class DanmakuOverlay: UIView, ObservableObject {
         backgroundColor = .clear; isOpaque = false; clipsToBounds = true
         displayTarget.overlay = self
         #if os(iOS)
-        toggle.addTarget(self, action: #selector(toggleEnabled), for: .touchUpInside)
         retry.addTarget(self, action: #selector(retryDownload), for: .touchUpInside)
-        settings.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
+        retry.tintColor = .white
+        status.font = .systemFont(ofSize: 11); status.textColor = .white
+        status.isAccessibilityElement = true
         settingsPanel.backgroundColor = UIColor.black.withAlphaComponent(0.92)
         settingsPanel.layer.cornerRadius = 12
         settingsRows.axis = .vertical; settingsRows.spacing = 4
         settingsPanel.addSubview(settingsRows); addSubview(settingsPanel)
-        for button in [toggle, retry, settings] {
-            button.tintColor = .white; button.backgroundColor = UIColor.black.withAlphaComponent(0.65)
-            button.layer.cornerRadius = 8; button.titleLabel?.font = .systemFont(ofSize: 13)
-            addSubview(button)
-        }
-        status.font = .systemFont(ofSize: 11); status.textColor = .white
-        status.backgroundColor = UIColor.black.withAlphaComponent(0.65)
-        status.isAccessibilityElement = true; addSubview(status)
         #endif
         NotificationCenter.default.addObserver(self, selector: #selector(applicationWillResignActive), name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(applicationDidBecomeActive), name: UIApplication.didBecomeActiveNotification, object: nil)
         updateControls()
     }
-    // The drawing stays below SwiftUI chrome. Only these small controls are
-    // reparented above its transparent full-screen gesture surface.
+    // The toolbar belongs to SwiftUI. Only the settings panel overlays its
+    // transparent full-screen gesture surface.
     #if os(iOS)
     func attachControls(to host: UIView) {
-        for control in [toggle, retry, status, settings, settingsPanel] { host.addSubview(control) }
+        host.addSubview(settingsPanel)
     }
     #endif
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
@@ -150,10 +140,6 @@ final class DanmakuOverlay: UIView, ObservableObject {
         suspendedForReuse = true
     }
     func stop() { suspendedForReuse = false; configure(nil); displayLink?.invalidate(); displayLink = nil }
-    @objc private func toggleEnabled() {
-        guard var config else { return }
-        config.enabled.toggle(); applySettings(config)
-    }
     func applySettings(_ value: DanmakuConfig, notify: Bool = true) {
         guard value.valid else { return }
         let changedEnabled = config?.enabled != value.enabled
@@ -169,14 +155,22 @@ final class DanmakuOverlay: UIView, ObservableObject {
             "durationSeconds": value.durationSeconds, "offsetSeconds": value.offsetSeconds]) }
     }
     #if os(iOS)
-    @objc private func openSettings() { settingsOpen.toggle(); if settingsOpen { buildSettings() }; updateControls(); setNeedsLayout() }
+    @objc func toggleSettingsPanel() {
+        guard nativeControls, config != nil, !presentationSuppressed else { return }
+        settingsOpen.toggle()
+        if settingsOpen { buildSettings() }
+        updateControls()
+        setNeedsLayout()
+    }
     private func buildSettings() {
         for view in settingsRows.arrangedSubviews { settingsRows.removeArrangedSubview(view); view.removeFromSuperview() }
         guard let config else { return }
         let close = UIButton(type: .system)
         close.setTitle(config.labels["close"], for: .normal); close.tintColor = .white
-        close.addTarget(self, action: #selector(openSettings), for: .touchUpInside)
+        close.addTarget(self, action: #selector(toggleSettingsPanel), for: .touchUpInside)
         settingsRows.addArrangedSubview(close)
+        settingsRows.addArrangedSubview(status)
+        settingsRows.addArrangedSubview(retry)
         let enabledSwitch = UISwitch(); enabledSwitch.isOn = config.enabled
         enabledSwitch.accessibilityLabel = config.labels["enabled"]
         enabledSwitch.addAction(UIAction { [weak self, weak enabledSwitch] _ in
@@ -254,41 +248,32 @@ final class DanmakuOverlay: UIView, ObservableObject {
         if settingsViewport != .zero && settingsViewport != bounds.size { settingsOpen = false; updateControls() }
         settingsViewport = bounds.size
         let left = safeAreaInsets.left + 12
-        let top = safeAreaInsets.top + 62
-        toggle.frame = CGRect(x: left, y: top, width: 110, height: 44)
-        settings.frame = CGRect(x: left + 114, y: top, width: 110, height: 44)
-        settingsPanel.frame = CGRect(x: left, y: safeAreaInsets.top + 12, width: min(360, bounds.width - left - safeAreaInsets.right - 12), height: max(0, min(390, bounds.height - safeAreaInsets.top - safeAreaInsets.bottom - 24)))
-        settingsRows.frame = CGRect(x: 12, y: 8, width: settingsPanel.bounds.width - 24, height: 380)
-        settingsPanel.contentSize = CGSize(width: settingsPanel.bounds.width, height: 396)
-        retry.frame = CGRect(x: left + 228, y: top, width: 90, height: 44)
-        status.frame = CGRect(x: left, y: top + 46, width: min(260, max(0, bounds.width - left)), height: 22)
+        let width = max(0, min(360, bounds.width - left - safeAreaInsets.right - 12))
+        settingsPanel.frame = CGRect(x: left, y: safeAreaInsets.top + 12, width: width, height: max(0, min(390, bounds.height - safeAreaInsets.top - safeAreaInsets.bottom - 24)))
+        let rowsWidth = max(0, width - 24)
+        let rowsHeight = settingsRows.systemLayoutSizeFitting(
+            CGSize(width: rowsWidth, height: UIView.layoutFittingCompressedSize.height),
+            withHorizontalFittingPriority: .required,
+            verticalFittingPriority: .fittingSizeLevel
+        ).height
+        settingsRows.frame = CGRect(x: 12, y: 8, width: rowsWidth, height: rowsHeight)
+        settingsPanel.contentSize = CGSize(width: width, height: rowsHeight + 16)
         #endif
         if plannedSize != bounds.size { rebuild() }
     }
     private func updateControls() {
         #if os(iOS)
-        let hidden = !nativeControls || config == nil || (!controlsVisible && !settingsOpen) || presentationSuppressed
-        settingsPanel.isHidden = hidden || !settingsOpen
-        settings.isHidden = hidden || settingsOpen
-        settings.setTitle(config?.labels["settings"], for: .normal)
-        settings.accessibilityLabel = config?.labels["settings"]
-        toggle.isHidden = hidden || settingsOpen
-        retry.isHidden = hidden || settingsOpen || !["auth", "unavailable", "error", "empty"].contains(state) || config?.enabled != true
-        status.isHidden = hidden || settingsOpen || state.isEmpty || config?.enabled != true
-        let title = config?.labels["toggle"] ?? ""
-        toggle.setTitle(title + (config?.enabled == true ? " ✓" : ""), for: .normal)
-        toggle.accessibilityLabel = title
-        toggle.accessibilityTraits = config?.enabled == true ? [.button, .selected] : [.button]
+        settingsPanel.isHidden = !nativeControls || config == nil || !settingsOpen || presentationSuppressed
+        retry.isHidden = !["auth", "unavailable", "error", "empty"].contains(state) || config?.enabled != true
+        status.isHidden = state.isEmpty || config?.enabled != true
         retry.setTitle(config?.labels["retry"], for: .normal)
         status.text = config?.labels[state]
+        if settingsOpen { setNeedsLayout() }
         #endif
     }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         #if os(iOS)
         if !settingsPanel.isHidden && settingsPanel.superview === self && settingsPanel.frame.contains(point) { return settingsPanel.hitTest(convert(point, to: settingsPanel), with: event) }
-        for button in [toggle, retry, settings] where !button.isHidden && button.superview === self {
-            if button.frame.contains(point) { return button }
-        }
         #endif
         return nil
     }

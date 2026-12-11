@@ -11,6 +11,7 @@ struct PlayerTopBar: View {
 	/// the whole overlay — so zoom + speed fold into the More menu and the
 	/// buttons tighten.
 	var compact = false
+	var foldsDanmaku = false
 
 	private var buttonSize: CGFloat { compact ? 40 : 44 }
 
@@ -77,6 +78,9 @@ struct PlayerTopBar: View {
 					subtitlesMenu
 				}
 
+				if !foldsDanmaku, let overlay = viewModel.engine?.danmakuOverlay {
+					DanmakuToolbarButton(overlay: overlay, buttonSize: buttonSize)
+				}
 				moreMenu
 			}
 		}
@@ -247,6 +251,9 @@ struct PlayerTopBar: View {
 
 	private var moreMenu: some View {
 		Menu {
+			if foldsDanmaku, let overlay = viewModel.engine?.danmakuOverlay {
+				DanmakuToolbarButton(overlay: overlay, buttonSize: buttonSize, isMenuItem: true)
+			}
 			if compact {
 				Button {
 					viewModel.toggleZoomToFill()
@@ -363,11 +370,35 @@ struct PlayerTopBar: View {
 	}
 
 	private func barIcon(systemName: String) -> some View {
-		Image(systemName: systemName)
-			.font(.system(size: 17, weight: .semibold))
-			.foregroundStyle(.white)
-			.frame(width: buttonSize, height: buttonSize)
-			.contentShape(Rectangle())
+		playerToolbarIcon(systemName, size: buttonSize)
+	}
+}
+
+private func playerToolbarIcon(_ systemName: String, size: CGFloat) -> some View {
+	Image(systemName: systemName)
+		.font(.system(size: 17, weight: .semibold))
+		.foregroundStyle(.white)
+		.frame(width: size, height: size)
+		.contentShape(Rectangle())
+}
+
+private struct DanmakuToolbarButton: View {
+	@ObservedObject var overlay: DanmakuOverlay
+	let buttonSize: CGFloat
+	var isMenuItem = false
+
+	var body: some View {
+		if let config = overlay.config {
+			let name = config.labels["settings"] ?? "Danmaku settings"
+			Button { overlay.toggleSettingsPanel() } label: {
+				if isMenuItem {
+					Label(name, systemImage: "text.bubble")
+				} else {
+					playerToolbarIcon("text.bubble", size: buttonSize)
+				}
+			}
+			.accessibilityLabel(name)
+		}
 	}
 }
 #endif
