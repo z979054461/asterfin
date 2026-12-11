@@ -1,0 +1,31 @@
+name: Asterfin native macOS QA
+on:
+  push:
+    branches: [qa/native-macos-20261211]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test Jellyfin client against isolated fixtures
+        run: swift test --package-path macos
+      - name: Build and verify a native arm64 app bundle
+        run: |
+          set -euo pipefail
+          swift build --package-path macos --configuration release --arch arm64
+          archpath="$(swift build --package-path macos --configuration release --arch arm64 --show-bin-path)"
+          app="$RUNNER_TEMP/Asterfin.app"
+          mkdir -p "$app/Contents/MacOS"
+          cp macos/Info.plist "$app/Contents/Info.plist"
+          cp "$archpath/AsterfinMac" "$app/Contents/MacOS/"
+          plutil -lint "$app/Contents/Info.plist"
+          test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Contents/Info.plist")" = app.bluuuue.asterfin.mac
+          test "$(lipo -archs "$app/Contents/MacOS/AsterfinMac")" = arm64
+          xcrun vtool -show-build "$app/Contents/MacOS/AsterfinMac" | grep -i 'platform MACOS'
+          codesign --force --sign - "$app"
+          codesign --verify --strict "$app"
