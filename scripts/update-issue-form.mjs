@@ -56,6 +56,11 @@ const raw = execFileSync(
   // holding the workflow open until the job-level timeout.
   { encoding: "utf8", timeout: 30_000 },
 );
+if (!raw.trim()) {
+  console.log("No stable releases yet; leaving the issue form unchanged.");
+  process.exit(0);
+}
+
 const seen = new Set();
 const versions = [];
 for (const tag of raw.split("\n")) {
@@ -79,8 +84,22 @@ const idIdx = lines.findIndex((l) =>
 );
 if (idIdx === -1)
   throw new Error(`dropdown id: ${DROPDOWN_ID} not found in ${FORM}`);
+const itemStart = lines.findLastIndex((line, index) =>
+  index < idIdx && /^  - type:/.test(line),
+);
+const itemEnd = lines.findIndex((line, index) =>
+  index > idIdx && /^  - type:/.test(line),
+);
+// This fork uses a free-text field to capture the branch and commit.
+if (itemStart !== -1 && /^  - type:\s*input\s*$/.test(lines[itemStart])) {
+  console.log("Issue form uses free-text build identifiers; no dropdown to update.");
+  process.exit(0);
+}
 const optIdx = lines.findIndex(
-  (l, i) => i > idIdx && /^\s*options:\s*$/.test(l),
+  (line, index) =>
+    index > idIdx &&
+    (itemEnd === -1 || index < itemEnd) &&
+    /^\s*options:\s*$/.test(line),
 );
 if (optIdx === -1)
   throw new Error(`options: not found after id: ${DROPDOWN_ID}`);
@@ -88,7 +107,7 @@ if (optIdx === -1)
 const itemIndent = `${lines[optIdx].match(/^\s*/)[0]}  `; // options items are nested one level deeper
 let end = optIdx + 1;
 const sentinels = [];
-while (end < lines.length && /^\s*-\s+/.test(lines[end])) {
+while (end < lines.length && lines[end].startsWith(`${itemIndent}- `)) {
   const val = lines[end].replace(/^\s*-\s+/, "");
   if (!isVersion(val)) sentinels.push(val);
   end++;

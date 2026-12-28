@@ -3,9 +3,9 @@ name: 🏗️ Build Apps
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   # A push to develop must finish: its iOS artifacts are the binaries that pull
-  # requests and merge queue entries repack (see the fingerprint job). So must
-  # the weekly full build and a manual run, which share develop's group.
-  cancel-in-progress: ${{ !contains(fromJSON('["push", "schedule", "workflow_dispatch"]'), github.event_name) }}
+  # requests and merge queue entries repack (see the fingerprint job).
+  # Manual builds sharing this branch must also finish.
+  cancel-in-progress: ${{ !contains(fromJSON('["push", "workflow_dispatch"]'), github.event_name) }}
 
 on:
   workflow_dispatch:
@@ -14,12 +14,7 @@ on:
         description: Build every app in full, without repacking an earlier build
         type: boolean
         default: false
-  # Every repack uploads the binary it started from again, so without this a
-  # native binary could be reused for months, built with a toolchain long
-  # gone. A weekly full build on develop gives every later repack a binary at
-  # most a week old.
-  schedule:
-    - cron: "0 3 * * 1"
+  # Use manual full_build to refresh all native artifacts when needed.
   pull_request:
     branches: [develop, master]
   merge_group:
@@ -116,7 +111,7 @@ jobs:
       - name: 🔎 Find an earlier build to repack
         id: find
         # Left out, every job builds in full: the weekly rebuild and on request.
-        if: github.event_name != 'schedule' && !inputs.full_build
+        if: !inputs.full_build
         env:
           GITHUB_TOKEN: ${{ github.token }}
           REPOSITORY_ID: ${{ github.repository_id }}
