@@ -56,7 +56,7 @@ struct PlayerControlsRootView: View {
 				// and must cover the play/skip buttons in landscape, not duck
 				// under them. Hit-testing is unaffected — the layer's empty
 				// middle isn't tappable.
-				topChrome(compact: size.width < 500)
+				topChrome(width: size.width)
 					.transition(.opacity)
 					.zIndex(1)
 			}
@@ -421,12 +421,13 @@ struct PlayerControlsRootView: View {
 		viewModel.scheduleAutoHide()
 	}
 
-	private func topChrome(compact: Bool) -> some View {
-		VStack(spacing: 0) {
-			PlayerTopBar(viewModel: viewModel, compact: compact)
+	private func topChrome(width: CGFloat) -> some View {
+		let compact = width < 500
+		return VStack(spacing: 0) {
+			PlayerTopBar(viewModel: viewModel, compact: compact, foldsDanmaku: width < 355)
 			Spacer()
 		}
-		.padding(.horizontal, 24)
+		.padding(.horizontal, compact ? 12 : 24)
 		.padding(.vertical, 8)
 	}
 

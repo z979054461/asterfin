@@ -184,7 +184,6 @@ final class NativePlayerViewController: UIViewController {
 			.receive(on: DispatchQueue.main)
 			.sink { [weak self] visible in
 				guard let self else { return }
-                self.engine.danmakuOverlay.controlsVisible = visible
 				// Deprecated, and knowingly so: RN's required
 				// UIViewControllerBasedStatusBarAppearance=false disables
 				// prefersStatusBarHidden app-wide, so the app-level setter is
