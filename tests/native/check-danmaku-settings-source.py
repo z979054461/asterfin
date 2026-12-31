@@ -18,8 +18,32 @@ for source, begin, end in [(ios, 'onSettingsChange?([', '])'), (android, 'onSett
     # Keys only; nested number() calls repeat keys but must never add config/auth.
     keys = set(re.findall(r'"([A-Za-z]+)"', payload))
     assert keys == expected, f"Only safe settings may cross bridge: {keys}"
-    assert 'label("settings")' in source or 'labels["settings"]' in source
-    assert 'label("close")' in source or 'labels["close"]' in source
+# Android owns both controls. On iOS the SwiftUI toolbar opens a UIKit panel.
+assert 'settings.text = label("settings")' in android
+assert 'settings.setOnClickListener { openSettings() }' in android
+assert 'text = label("close"); setOnClickListener { dismissSettings() }' in android
+
+player = root / "modules/mpv-player/ios/NativePlayer"
+top_bar = (player / "Views/PlayerTopBar.swift").read_text()
+controls = (player / "Views/PlayerControlsRootView.swift").read_text()
+controller = (player / "NativePlayerViewController.swift").read_text()
+assert "foldsDanmaku: width <" in controls, "Compact layouts must offer a menu entry"
+for condition, option in [("!foldsDanmaku", ""), ("foldsDanmaku", ", isMenuItem: true")]:
+    branch = f"if {condition}, let overlay = viewModel.engine?.danmakuOverlay {{"
+    entry = f"DanmakuToolbarButton(overlay: overlay, buttonSize: buttonSize{option})"
+    assert branch in top_bar and entry in top_bar.split(branch, 1)[1].split("}", 1)[0], branch
+
+button = top_bar.partition("struct DanmakuToolbarButton: View")[2]
+assert 'let name = config.labels["settings"]' in button
+assert "Label(name," in button and ".accessibilityLabel(name)" in button
+assert "Button { overlay.toggleSettingsPanel() }" in button
+assert controller.index("view.addSubview(hosting.view)") < controller.index("engine.danmakuOverlay.attachControls(to: view)")
+assert "host.addSubview(settingsPanel)" in ios
+toggle = ios.partition("func toggleSettingsPanel()")[2].partition("private func buildSettings()")[0]
+assert "guard nativeControls, config != nil, !presentationSuppressed" in toggle
+assert "settingsOpen.toggle()" in toggle and "updateControls()" in toggle
+assert 'close.setTitle(config.labels["close"]' in ios
+assert "close.addTarget(self, action: #selector(toggleSettingsPanel)" in ios
 
 assert "applySettings(value, notify: false)" in ios
 assert 'applySetting("enabled", decoded.optBoolean("enabled", false), notify = false)' in android
