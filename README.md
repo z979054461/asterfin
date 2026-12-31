@@ -6,7 +6,7 @@
 
 连接 Jellyfin 的开源播放器，基于 [Streamyfin](https://github.com/streamyfin/streamyfin)，支持手机与 TV。非 Jellyfin 或 Streamyfin 官方发行版。
 
-[下载 v0.1.0-beta.1](https://github.com/z979054461/asterfin/releases/tag/v0.1.0-beta.1) · [开发代码](https://github.com/z979054461/asterfin/tree/mobile-dev) · [开发指南](https://github.com/z979054461/asterfin/blob/mobile-dev/START-HERE.zh-CN.md)
+[下载 v0.1.0-beta.1](https://github.com/z979054461/asterfin/releases/tag/v0.1.0-beta.1) · [开发代码](https://github.com/z979054461/asterfin/tree/main) · [开发指南](https://github.com/z979054461/asterfin/blob/main/START-HERE.zh-CN.md)
 
 ## 功能
 
@@ -16,7 +16,7 @@
 - **蓝紫色新图标**：统一手机与 TV 品牌资源。
 - 媒体库、搜索、继续观看、下一集、倍速、字幕和下载沿用 Streamyfin 底座。
 
-弹幕支持在线 Direct Play / Direct Stream，接入普通 MPV 和原生全屏路径；Android TV 原生全屏另支持 ExoPlayer。转码、直播、离线、投屏和 PiP 弹幕暂不支持。详见[四端适配说明](https://github.com/z979054461/asterfin/blob/mobile-dev/docs/mobile-mvp/TV-PARITY.md)。
+弹幕支持在线 Direct Play / Direct Stream，接入普通 MPV 和原生全屏路径；Android TV 原生全屏另支持 ExoPlayer。转码、直播、离线、投屏和 PiP 弹幕暂不支持。详见[四端适配说明](https://github.com/z979054461/asterfin/blob/main/docs/mobile-mvp/TV-PARITY.md)。
 
 ## 版本与平台
 
@@ -35,10 +35,10 @@
 
 ## 开发
 
-开发与新功能位于 **`mobile-dev`**；默认分支 `develop` 保留上游基线，不是 Asterfin 新功能的构建入口。
+**`main`** 是当前默认开发分支。`develop` 保留上游基线，`mobile-dev` 保留历史开发记录。
 
 ```sh
-git clone --branch mobile-dev https://github.com/z979054461/asterfin.git
+git clone --branch main https://github.com/z979054461/asterfin.git
 cd asterfin
 bun install --frozen-lockfile
 bun run typecheck
@@ -49,10 +49,10 @@ bun run i18n:check
 
 使用 Bun 1.4.2 与兼容的 Node 环境。Android 完整构建需要 Android SDK；Apple 平台需要 macOS / Xcode，设备安装还需要相应签名。Expo Go 不支持本项目的自定义原生播放器。修改后先运行相关本地检查及可用构建，再提交 CI。
 
-[验证记录](https://github.com/z979054461/asterfin/blob/mobile-dev/docs/mobile-mvp/VALIDATION.md) · [测试构建](https://github.com/z979054461/asterfin/blob/mobile-dev/docs/mobile-mvp/TEST-BUILDS.md) · [贡献说明](CONTRIBUTING.md)
+[验证记录](https://github.com/z979054461/asterfin/blob/main/docs/mobile-mvp/VALIDATION.md) · [测试构建](https://github.com/z979054461/asterfin/blob/main/docs/mobile-mvp/TEST-BUILDS.md) · [贡献说明](CONTRIBUTING.md)
 
 ## 来源与许可
 
 基于 Streamyfin v0.55.2，感谢原作者 [Fredrik Burmester](https://github.com/fredrikburmester) 及贡献者，以及 Jellyfin、mpv、FFmpeg 维护者。保留 [MPL-2.0](LICENSE.txt)、原始版权与第三方声明。
 
-原生播放器依赖另有 GPL 等许可，**整个安装包不能视为仅受 MPL 文件级义务约束**。完整原生依赖审计、对应源码材料及 Apple 分发渠道核验仍有待完成，详见[许可与分发说明](https://github.com/z979054461/asterfin/blob/mobile-dev/docs/mobile-mvp/LICENSE-AND-PRIVATE-REPO.md)。
+原生播放器依赖另有 GPL 等许可，**整个安装包不能视为仅受 MPL 文件级义务约束**。完整原生依赖审计、对应源码材料及 Apple 分发渠道核验仍有待完成，详见[许可与分发说明](https://github.com/z979054461/asterfin/blob/main/docs/mobile-mvp/LICENSE-AND-PRIVATE-REPO.md)。
