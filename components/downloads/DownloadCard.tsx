@@ -14,14 +14,12 @@ import useRouter from "@/hooks/useAppRouter";
 import { useNetworkAwareQueryClient } from "@/hooks/useNetworkAwareQueryClient";
 import { useDownload } from "@/providers/DownloadProvider";
 import { calculateSmoothedETA } from "@/providers/Downloads/hooks/useDownloadSpeedCalculator";
-import { JobStatus } from "@/providers/Downloads/types";
+import type { JobStatus } from "@/providers/Downloads/types";
 import { estimateTranscodeSize } from "@/utils/downloadSize";
 import { storage } from "@/utils/mmkv";
+import { formatNetworkSpeed } from "@/utils/networkSpeed";
 import { formatTimeString } from "@/utils/time";
-
-const bytesToMB = (bytes: number) => {
-  return bytes / 1024 / 1024;
-};
+import { getFreshTransferRate } from "./transferOverview";
 
 const formatBytes = (bytes: number): string => {
   if (bytes >= 1024 * 1024 * 1024) {
@@ -32,9 +30,10 @@ const formatBytes = (bytes: number): string => {
 
 interface DownloadCardProps extends TouchableOpacityProps {
   process: JobStatus;
+  now: number;
 }
 
-export const DownloadCard = ({ process, ...props }: DownloadCardProps) => {
+export const DownloadCard = ({ process, now, ...props }: DownloadCardProps) => {
   const { t } = useTranslation();
   const { cancelDownload } = useDownload();
   const router = useRouter();
@@ -51,8 +50,16 @@ export const DownloadCard = ({ process, ...props }: DownloadCardProps) => {
     }
   };
 
+  const isDownloading = process.status === "downloading";
+  const rate = getFreshTransferRate(process, now);
+  const speed = rate ? formatNetworkSpeed(rate.speed) : null;
+
   const eta = useMemo(() => {
-    if (!process?.estimatedTotalSizeBytes || !process?.bytesDownloaded) {
+    if (
+      !speed ||
+      !process.estimatedTotalSizeBytes ||
+      !process.bytesDownloaded
+    ) {
       return null;
     }
 
@@ -67,7 +74,12 @@ export const DownloadCard = ({ process, ...props }: DownloadCardProps) => {
     }
 
     return formatTimeString(secondsRemaining, "s");
-  }, [process?.id, process?.bytesDownloaded, process?.estimatedTotalSizeBytes]);
+  }, [
+    speed,
+    process.id,
+    process.bytesDownloaded,
+    process.estimatedTotalSizeBytes,
+  ]);
 
   const estimatedSize = useMemo(() => {
     if (process?.estimatedTotalSizeBytes)
@@ -118,13 +130,21 @@ export const DownloadCard = ({ process, ...props }: DownloadCardProps) => {
     return null;
   }
 
+  const status = isDownloading
+    ? t("home.downloads.live_activity.downloading")
+    : process.status === "completed"
+      ? t("home.downloads.live_activity.completed")
+      : process.status === "error"
+        ? t("home.downloads.live_activity.failed")
+        : t("home.downloads.live_activity.queued");
+
   return (
     <TouchableOpacity
       onPress={() => router.push(`/(auth)/items/page?id=${process.item.Id}`)}
       className='relative bg-neutral-900 border border-neutral-800 rounded-2xl overflow-hidden'
       {...props}
     >
-      {process.status === "downloading" && (
+      {isDownloading && (
         <View
           className={`bg-purple-600 h-1 absolute bottom-0 left-0 ${isTranscoding ? "animate-pulse" : ""}`}
           style={{
@@ -169,7 +189,9 @@ export const DownloadCard = ({ process, ...props }: DownloadCardProps) => {
               {process.item.ProductionYear}
             </Text>
 
-            {isTranscoding && (
+            <Text className='text-xs text-neutral-300'>{status}</Text>
+
+            {isDownloading && isTranscoding && (
               <View className='bg-purple-600/20 px-2 py-0.5 rounded-md mt-1 self-start'>
                 <Text className='text-xs text-purple-400'>
                   {t("home.downloads.transcoding")}
@@ -177,38 +199,40 @@ export const DownloadCard = ({ process, ...props }: DownloadCardProps) => {
               </View>
             )}
 
-            {/* Row 1: Progress + Downloaded/Total */}
-            <View className='flex flex-row items-center gap-x-2 mt-1.5'>
-              {sanitizedProgress === 0 ? (
-                <ActivityIndicator size={"small"} color={"white"} />
-              ) : (
-                <Text className='text-xs font-semibold'>
-                  {sanitizedProgress.toFixed(0)}%
-                </Text>
-              )}
-              {downloadedAmount && (
-                <Text className='text-xs opacity-75'>
-                  {downloadedAmount}
-                  {estimatedSize
-                    ? ` / ${isTranscoding ? "~" : ""}${formatBytes(estimatedSize)}`
-                    : ""}
-                </Text>
-              )}
-            </View>
+            {isDownloading && (
+              <>
+                {/* Progress and downloaded/total bytes. */}
+                <View className='flex flex-row items-center gap-x-2 mt-1.5'>
+                  {sanitizedProgress === 0 ? (
+                    <ActivityIndicator size={"small"} color={"white"} />
+                  ) : (
+                    <Text className='text-xs font-semibold'>
+                      {sanitizedProgress.toFixed(0)}%
+                    </Text>
+                  )}
+                  {downloadedAmount && (
+                    <Text className='text-xs opacity-75'>
+                      {downloadedAmount}
+                      {estimatedSize
+                        ? ` / ${isTranscoding ? "~" : ""}${formatBytes(estimatedSize)}`
+                        : ""}
+                    </Text>
+                  )}
+                </View>
 
-            {/* Row 2: Speed + ETA */}
-            <View className='flex flex-row items-center gap-x-2 mt-0.5'>
-              {process.speed && process.speed > 0 && (
-                <Text className='text-xs text-purple-400'>
-                  {bytesToMB(process.speed).toFixed(2)} MB/s
-                </Text>
-              )}
-              {eta && (
-                <Text className='text-xs text-green-400'>
-                  {t("home.downloads.eta", { eta: eta })}
-                </Text>
-              )}
-            </View>
+                {/* Live transfer rate and estimated time. */}
+                <View className='flex flex-row items-center gap-x-2 mt-0.5'>
+                  {speed && (
+                    <Text className='text-xs text-purple-400'>{speed}</Text>
+                  )}
+                  {eta && (
+                    <Text className='text-xs text-green-400'>
+                      {t("home.downloads.eta", { eta: eta })}
+                    </Text>
+                  )}
+                </View>
+              </>
+            )}
           </View>
         </View>
       </View>
