@@ -55,7 +55,7 @@ test("Android TV has a named banner and dedicated launcher icon", () => {
 });
 
 test.each([
-  ["icon", 1280, 760],
+  ["icon", 1280, 768],
   ["iconSmall", 400, 240],
   ["iconSmall2x", 800, 480],
   ["topShelf", 1920, 720],
